@@ -2,6 +2,15 @@ const bcrypt = require("bcryptjs");
 
 const Otp = require("../models/otp.model");
 const { sendOtpSms } = require("./sms.service");
+const {
+  getReviewerFixedOtp,
+  logReviewerAuthEvent
+} = require("./reviewer.service");
+
+const OTP_PURPOSES = {
+  AUTH: "auth",
+  ACCOUNT_DELETION: "account_deletion"
+};
 
 const isProduction = () => {
   return String(process.env.NODE_ENV || "").trim().toLowerCase() === "production";
@@ -11,8 +20,32 @@ const generateOtpCode = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
-const createAndSendOtp = async ({ mobileNumber, userType, metadata = {} }) => {
-  const otp = generateOtpCode();
+/*
+  Records created before the "purpose" field existed have no value and are
+  treated as auth OTPs.
+*/
+const purposeFilter = (purpose) => {
+  if (purpose === OTP_PURPOSES.AUTH) {
+    return { purpose: { $ne: OTP_PURPOSES.ACCOUNT_DELETION } };
+  }
+
+  return { purpose };
+};
+
+const createAndSendOtp = async ({
+  mobileNumber,
+  userType,
+  metadata = {},
+  purpose = OTP_PURPOSES.AUTH
+}) => {
+  /*
+    Google Play reviewer: fixed OTP from backend env, no SMS sent.
+    Applies only to the exact configured client number.
+  */
+  const reviewerOtp = getReviewerFixedOtp(mobileNumber, userType);
+  const isReviewer = Boolean(reviewerOtp);
+
+  const otp = isReviewer ? reviewerOtp : generateOtpCode();
 
   const salt = await bcrypt.genSalt(10);
   const otpHash = await bcrypt.hash(otp, salt);
@@ -23,7 +56,8 @@ const createAndSendOtp = async ({ mobileNumber, userType, metadata = {} }) => {
     {
       mobileNumber,
       userType,
-      isUsed: false
+      isUsed: false,
+      ...purposeFilter(purpose)
     },
     {
       isUsed: true
@@ -35,8 +69,17 @@ const createAndSendOtp = async ({ mobileNumber, userType, metadata = {} }) => {
     userType,
     otpHash,
     expiresAt: new Date(Date.now() + expiryMinutes * 60 * 1000),
-    metadata
+    metadata,
+    purpose
   });
+
+  if (isReviewer) {
+    logReviewerAuthEvent("OTP initiated without SMS", { purpose });
+
+    return {
+      expiresInMinutes: expiryMinutes
+    };
+  }
 
   try {
     /*
@@ -72,12 +115,18 @@ const createAndSendOtp = async ({ mobileNumber, userType, metadata = {} }) => {
   return response;
 };
 
-const verifyOtpCode = async ({ mobileNumber, userType, otp }) => {
+const verifyOtpCode = async ({
+  mobileNumber,
+  userType,
+  otp,
+  purpose = OTP_PURPOSES.AUTH
+}) => {
   const otpRecord = await Otp.findOne({
     mobileNumber,
     userType,
     isUsed: false,
-    expiresAt: { $gt: new Date() }
+    expiresAt: { $gt: new Date() },
+    ...purposeFilter(purpose)
   }).sort({ createdAt: -1 });
 
   if (!otpRecord) {
@@ -125,6 +174,7 @@ const verifyOtpCode = async ({ mobileNumber, userType, otp }) => {
 };
 
 module.exports = {
+  OTP_PURPOSES,
   createAndSendOtp,
   verifyOtpCode
 };

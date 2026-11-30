@@ -40,6 +40,18 @@ const otpSchema = new mongoose.Schema(
     metadata: {
       type: Object,
       default: {}
+    },
+
+    /*
+      Separates OTPs issued for account deletion from login/register OTPs
+      so a deletion OTP can never be used to log in (and vice versa).
+      Existing records without this field are treated as "auth".
+    */
+    purpose: {
+      type: String,
+      enum: ["auth", "account_deletion"],
+      default: "auth",
+      index: true
     }
   },
   {

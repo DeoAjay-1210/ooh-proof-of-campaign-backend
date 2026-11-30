@@ -46,7 +46,25 @@ const allowRoles = (...roles) => {
   };
 };
 
+/*
+  Used by endpoints that work both with and without login (account deletion).
+  - No Authorization header  -> continue as anonymous (req.user undefined).
+  - Header present           -> must be a valid, active session, exactly like
+                                `protect`. An invalid/expired token is
+                                rejected rather than silently ignored.
+*/
+const optionalProtect = (req, res, next) => {
+  const header = req.headers.authorization;
+
+  if (!header || !header.startsWith("Bearer")) {
+    return next();
+  }
+
+  return protect(req, res, next);
+};
+
 module.exports = {
   protect,
+  optionalProtect,
   allowRoles
 };

@@ -15,12 +15,16 @@ const staffRoutes = require("./src/routes/staff.routes");
 const clientRoutes = require("./src/routes/client.routes");
 const hoardingRoutes = require("./src/routes/hoarding.routes");
 const proofRoutes = require("./src/routes/proof.routes");
+const accountDeletionRoutes = require("./src/routes/accountDeletion.routes");
 
 const { notFound, errorHandler } = require("./src/middlewares/error.middleware");
 
 dotenv.config();
 
 const app = express();
+
+// Behind Render's proxy: lets req.ip be the real client IP for rate limiting.
+app.set("trust proxy", 1);
 
 connectDB();
 
@@ -42,6 +46,7 @@ app.use("/api/staff", staffRoutes);
 app.use("/api/client", clientRoutes);
 app.use("/api/hoardings", hoardingRoutes);
 app.use("/api/proofs", proofRoutes);
+app.use("/api/account-deletion", accountDeletionRoutes);
 
 
 

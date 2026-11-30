@@ -2,6 +2,11 @@ const User = require("../models/user.model");
 const generateToken = require("../utils/generateToken");
 const { createAndSendOtp, verifyOtpCode } = require("../services/otp.service");
 const { successResponse, errorResponse } = require("../utils/response");
+const {
+  getReviewerRole,
+  ensureReviewerAccount,
+  logReviewerAuthEvent
+} = require("../services/reviewer.service");
 
 const isValidMobileNumber = (mobileNumber) => {
   return /^[6-9]\d{9}$/.test(String(mobileNumber || "").trim());
@@ -264,6 +269,11 @@ const sendClientLoginOtp = async (req, res, next) => {
       );
     }
 
+    if (getReviewerRole(cleanedMobileNumber, "client")) {
+      // Keeps the configured Google Play reviewer account available.
+      await ensureReviewerAccount(cleanedMobileNumber);
+    }
+
     const client = await User.findOne({
       mobileNumber: cleanedMobileNumber,
       userType: "client"
@@ -357,8 +367,26 @@ const verifyClientLoginOtp = async (req, res, next) => {
       otp: cleanedOtp
     });
 
+    const reviewerRole = getReviewerRole(cleanedMobileNumber, "client");
+
     if (!otpResult.success) {
+      if (reviewerRole) {
+        logReviewerAuthEvent("Login OTP verification failed", {
+          reviewerRole,
+          userId: String(client._id),
+          ip: req.ip
+        });
+      }
+
       return errorResponse(res, otpResult.message, null, 400);
+    }
+
+    if (reviewerRole) {
+      logReviewerAuthEvent("Login succeeded", {
+        reviewerRole,
+        userId: String(client._id),
+        ip: req.ip
+      });
     }
 
     await applyClientLoginSnapshot(client);
