@@ -263,7 +263,12 @@ const getCampaignProofs = async (req, res, next) => {
               mobileNumber: proof.uploadedBy.mobileNumber,
               userType: proof.uploadedBy.userType,
             }
-          : null,
+          : {
+              id: null,
+              fullName: proof.uploadedByType === "admin" ? "Admin (Deleted)" : "Staff (Deleted)",
+              mobileNumber: "N/A",
+              userType: proof.uploadedByType || "staff",
+            },
       });
     });
 

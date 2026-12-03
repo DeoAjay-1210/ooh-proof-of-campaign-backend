@@ -1,6 +1,7 @@
 const User = require("../models/user.model");
 const generateToken = require("../utils/generateToken");
 const { createAndSendOtp, verifyOtpCode } = require("../services/otp.service");
+const { ensureReviewerAccount } = require("../services/reviewer.service");
 const { successResponse, errorResponse } = require("../utils/response");
 
 const sendStaffOtp = async (req, res, next) => {
@@ -10,6 +11,8 @@ const sendStaffOtp = async (req, res, next) => {
     if (!mobileNumber) {
       return errorResponse(res, "Mobile number is required", null, 400);
     }
+
+    await ensureReviewerAccount(mobileNumber);
 
     const staff = await User.findOne({
       mobileNumber,
@@ -47,6 +50,8 @@ const verifyStaffOtp = async (req, res, next) => {
     if (!mobileNumber || !otp) {
       return errorResponse(res, "Mobile number and OTP are required", null, 400);
     }
+
+    await ensureReviewerAccount(mobileNumber);
 
     const staff = await User.findOne({
       mobileNumber,
