@@ -284,5 +284,8 @@ module.exports = {
   PROTECTED_ACCOUNT_MESSAGE,
   AccountDeletionError,
   deleteClientAccount,
-  getDeletionReceipt
+  getDeletionReceipt,
+  // Shared with the admin/staff deletion request workflow.
+  getSpacesKeyFromUrl,
+  runInTransaction
 };

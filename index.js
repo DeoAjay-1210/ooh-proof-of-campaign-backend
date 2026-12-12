@@ -16,6 +16,9 @@ const clientRoutes = require("./src/routes/client.routes");
 const hoardingRoutes = require("./src/routes/hoarding.routes");
 const proofRoutes = require("./src/routes/proof.routes");
 const accountDeletionRoutes = require("./src/routes/accountDeletion.routes");
+const adminAccountDeletionRoutes = require("./src/routes/adminAccountDeletion.routes");
+const publicPagesRoutes = require("./src/routes/publicPages.routes");
+const path = require("path");
 
 const { notFound, errorHandler } = require("./src/middlewares/error.middleware");
 
@@ -41,6 +44,11 @@ app.get("/", (req, res) => {
   });
 });
 
+// Public legal pages (Google Play Console URLs) and their static assets.
+app.use("/assets", express.static(path.join(__dirname, "public", "assets"), { maxAge: "1d" }));
+app.use(publicPagesRoutes);
+
+app.use("/api/admin/account-deletion", adminAccountDeletionRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/staff", staffRoutes);
 app.use("/api/client", clientRoutes);
